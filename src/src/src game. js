@@ -1,1 +1,184 @@
 
+
+import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js";
+
+export class FootballGame {
+  constructor(container) {
+    this.container = container;
+    this.scene = new THREE.Scene();
+    this.scene.background = new THREE.Color(0x87ceeb);
+
+    this.camera = new THREE.PerspectiveCamera(
+      55,
+      container.clientWidth / container.clientHeight,
+      0.1,
+      1000
+    );
+
+    this.camera.position.set(0, 12, 20);
+    this.camera.lookAt(0, 0, 0);
+
+    this.renderer = new THREE.WebGLRenderer({
+      antialias: true
+    });
+
+    this.renderer.setSize(
+      container.clientWidth,
+      container.clientHeight
+    );
+
+    this.renderer.shadowMap.enabled = true;
+    container.appendChild(this.renderer.domElement);
+
+    this.scene.add(new THREE.HemisphereLight(0xffffff, 0x456b35, 2));
+
+    const sun = new THREE.DirectionalLight(0xffffff, 2);
+    sun.position.set(10, 20, 10);
+    sun.castShadow = true;
+    this.scene.add(sun);
+
+    this.createPitch();
+    this.createPlayers();
+    this.createBall();
+
+    this.keys = {};
+    this.speed = 0.13;
+
+    window.addEventListener("keydown", e => {
+      this.keys[e.key.toLowerCase()] = true;
+    });
+
+    window.addEventListener("keyup", e => {
+      this.keys[e.key.toLowerCase()] = false;
+    });
+
+    this.animate();
+  }
+
+  createPitch() {
+    const grass = new THREE.Mesh(
+      new THREE.PlaneGeometry(16, 26),
+      new THREE.MeshStandardMaterial({ color: 0x238b35 })
+    );
+
+    grass.rotation.x = -Math.PI / 2;
+    grass.receiveShadow = true;
+    this.scene.add(grass);
+
+    const lineMaterial = new THREE.MeshBasicMaterial({
+      color: 0xffffff
+    });
+
+    const line = (x, z, w, h) => {
+      const mesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(w, h),
+        lineMaterial
+      );
+      mesh.rotation.x = -Math.PI / 2;
+      mesh.position.set(x, 0.015, z);
+      this.scene.add(mesh);
+    };
+
+    line(0, -13, 16, 0.09);
+    line(0, 13, 16, 0.09);
+    line(-8, 0, 0.09, 26);
+    line(8, 0, 0.09, 26);
+    line(0, 0, 16, 0.08);
+
+    const circle = new THREE.Mesh(
+      new THREE.RingGeometry(2.4, 2.48, 64),
+      lineMaterial
+    );
+    circle.rotation.x = -Math.PI / 2;
+    circle.position.y = 0.02;
+    this.scene.add(circle);
+  }
+
+  createPlayer(color, x, z) {
+    const player = new THREE.Group();
+
+    const shirt = new THREE.Mesh(
+      new THREE.CapsuleGeometry(0.38, 0.65, 5, 10),
+      new THREE.MeshStandardMaterial({ color })
+    );
+    shirt.position.y = 1.15;
+    shirt.castShadow = true;
+    player.add(shirt);
+
+    const head = new THREE.Mesh(
+      new THREE.SphereGeometry(0.24, 16, 16),
+      new THREE.MeshStandardMaterial({ color: 0xd8a078 })
+    );
+    head.position.y = 1.85;
+    player.add(head);
+
+    const legMaterial = new THREE.MeshStandardMaterial({
+      color: 0x202020
+    });
+
+    for (const side of [-1, 1]) {
+      const leg = new THREE.Mesh(
+        new THREE.CapsuleGeometry(0.12, 0.55, 4, 8),
+        legMaterial
+      );
+      leg.position.set(side * 0.17, 0.42, 0);
+      player.add(leg);
+    }
+
+    player.position.set(x, 0, z);
+    this.scene.add(player);
+    return player;
+  }
+
+  createPlayers() {
+    this.player = this.createPlayer(0x1769ff, 0, 6);
+
+    this.opponents = [
+      this.createPlayer(0xff3030, -3, -3),
+      this.createPlayer(0xff3030, 3, -5),
+      this.createPlayer(0xff3030, 0, -9)
+    ];
+  }
+
+  createBall() {
+    this.ball = new THREE.Mesh(
+      new THREE.SphereGeometry(0.22, 24, 24),
+      new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        roughness: 0.5
+      })
+    );
+
+    this.ball.position.set(0, 0.22, 5);
+    this.scene.add(this.ball);
+  }
+
+  update() {
+    const p = this.player.position;
+
+    if (this.keys["w"] || this.keys["arrowup"]) p.z -= this.speed;
+    if (this.keys["s"] || this.keys["arrowdown"]) p.z += this.speed;
+    if (this.keys["a"] || this.keys["arrowleft"]) p.x -= this.speed;
+    if (this.keys["d"] || this.keys["arrowright"]) p.x += this.speed;
+
+    p.x = THREE.MathUtils.clamp(p.x, -7.5, 7.5);
+    p.z = THREE.MathUtils.clamp(p.z, -12, 12);
+
+    const distance = this.player.position.distanceTo(this.ball.position);
+
+    if (distance < 1.1) {
+      this.ball.position.x = p.x;
+      this.ball.position.z = p.z - 0.65;
+    }
+
+    this.camera.position.x += (p.x - this.camera.position.x) * 0.04;
+    this.camera.position.z += (p.z + 12 - this.camera.position.z) * 0.04;
+    this.camera.lookAt(p.x, 0, p.z - 5);
+  }
+
+  animate() {
+    requestAnimationFrame(() => this.animate());
+    this.update();
+    this.renderer.render(this.scene, this.camera);
+  }
+}
