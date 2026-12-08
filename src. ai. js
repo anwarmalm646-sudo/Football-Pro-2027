@@ -1,1 +1,39 @@
 
+
+export class FootballAI {
+  constructor(players, ball) {
+    this.players = players;
+    this.ball = ball;
+    this.speed = 0.045;
+  }
+
+  update() {
+    for (const player of this.players) {
+      const target = this.ball.position;
+      const direction = target.clone().sub(player.position);
+      direction.y = 0;
+
+      const distance = direction.length();
+
+      if (distance > 0.8) {
+        direction.normalize();
+        player.position.addScaledVector(
+          direction,
+          this.speed
+        );
+      }
+
+      player.position.x = Math.max(
+        -7,
+        Math.min(7, player.position.x)
+      );
+
+      player.position.z = Math.max(
+        -12,
+        Math.min(12, player.position.z)
+      );
+
+      player.lookAt(target.x, player.position.y, target.z);
+    }
+  }
+}
